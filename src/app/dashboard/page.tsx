@@ -16,7 +16,21 @@ import {
   query,
   where,
 } from "firebase/firestore";
-import { User, X, Check, RotateCcw, Flame, Zap, Calendar, Clock, Timer, Hourglass, Siren } from "lucide-react";
+import {
+  User,
+  X,
+  Check,
+  RotateCcw,
+  Flame,
+  Zap,
+  Calendar,
+  Clock,
+  Timer,
+  Hourglass,
+  Siren,
+  AlertTriangle,
+  type LucideIcon,
+} from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import BottomNav from "@/components/BottomNav";
 import FeedbackScreen from "@/components/FeedbackScreen";
@@ -63,7 +77,7 @@ const CircleDisplay = ({
   max: number;
   color: string;
   label: string;
-  Icon: any;
+  Icon: LucideIcon;
 }) => {
   const radius = 22;
   const circumference = 2 * Math.PI * radius;
@@ -96,9 +110,7 @@ const CircleDisplay = ({
       </div>
       <div className="flex items-center gap-1 text-slate-500">
         <Icon className="w-3 h-3" />
-        <span className="text-[10px] font-bold uppercase tracking-wider">
-          {label}
-        </span>
+        <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
       </div>
     </div>
   );
@@ -141,6 +153,118 @@ const StreakSection = ({ lastReset }: { lastReset: number | null }) => {
         <CircleDisplay value={timeLeft.s} max={60} color="#ef4444" label="Secs" Icon={Clock} />
       </div>
     </div>
+  );
+};
+
+// --- RESET MODAL (2-step: confirm → optional reason) ---
+type ResetStep = "confirm" | "reason";
+
+const ResetModal = ({
+  onClose,
+  onSubmit,
+  isSubmitting,
+  reason,
+  setReason,
+  step,
+  setStep,
+}: {
+  onClose: () => void;
+  onSubmit: (finalReason: string) => void;
+  isSubmitting: boolean;
+  reason: string;
+  setReason: (v: string) => void;
+  step: ResetStep;
+  setStep: (s: ResetStep) => void;
+}) => {
+  const handleSubmit = () => {
+    // Reason is OPTIONAL — empty string is fine, API will fall back to "No reason provided"
+    onSubmit(reason.trim() || "No reason provided");
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-5"
+    >
+      <motion.div
+        initial={{ scale: 0.9, y: 20 }}
+        animate={{ scale: 1, y: 0 }}
+        className="bg-white w-full max-w-sm rounded-3xl p-6 relative shadow-xl flex flex-col"
+      >
+        {step === "confirm" ? (
+          // ---------- STEP 1: PERMISSION ----------
+          <>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+              </div>
+              <h3 className="text-xl font-black text-slate-900">Reset Streak?</h3>
+            </div>
+
+            <p className="text-slate-600 text-sm mb-2">
+              Are you sure you want to reset your streak? This will set your counter back to{" "}
+              <span className="font-bold text-slate-800">zero</span>.
+            </p>
+            <p className="text-slate-500 text-xs italic mb-6">
+              You&apos;ll be asked for a reason in the next step. It&apos;s optional.
+            </p>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => setStep("reason")}
+                className="px-6 py-2 bg-red-500 text-white font-bold rounded-xl hover:bg-red-600 transition-all"
+              >
+                Yes, Continue
+              </button>
+            </div>
+          </>
+        ) : (
+          // ---------- STEP 2: OPTIONAL REASON ----------
+          <>
+            <h3 className="text-2xl font-black text-slate-900 mb-2">Relapse Log 💀</h3>
+            <p className="text-slate-600 text-sm mb-6">
+              What made you relapse?{" "}
+              <span className="text-slate-400 font-medium">(optional)</span>
+            </p>
+
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              className="w-full p-4 border border-slate-300 rounded-xl mb-6 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all resize-none"
+              rows={4}
+              placeholder="Be honest with yourself... (you can skip this)"
+              autoFocus
+            />
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setStep("confirm")}
+                disabled={isSubmitting}
+                className="px-4 py-2 text-slate-600 font-bold hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                Back
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="px-6 py-2 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 disabled:opacity-50 transition-all"
+              >
+                {isSubmitting ? "Resetting..." : "Reset Streak"}
+              </button>
+            </div>
+          </>
+        )}
+      </motion.div>
+    </motion.div>
   );
 };
 
@@ -338,7 +462,6 @@ export default function DashboardPage() {
   );
   const [dailyTasks, setDailyTasks] = useState<Task[]>(initDailyTasks);
 
-  // Moved streak state here to control it globally and allow the reset button to access it
   const [lastReset, setLastReset] = useState<number | null>(() => {
     if (typeof window === "undefined") return null;
     const stored = localStorage.getItem("streak_last_reset");
@@ -347,6 +470,12 @@ export default function DashboardPage() {
     localStorage.setItem("streak_last_reset", now.toString());
     return now;
   });
+
+  // --- Reset flow state ---
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetStep, setResetStep] = useState<ResetStep>("confirm");
+  const [resetReason, setResetReason] = useState("");
+  const [isSubmittingReset, setIsSubmittingReset] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -446,35 +575,74 @@ export default function DashboardPage() {
     setActiveModal("orb");
   };
 
-  const handleBackgroundReset = () => {
+  // --- Open reset flow (does NOT reset yet) ---
+  const handleResetClick = () => {
+    setResetStep("confirm");
+    setResetReason("");
+    setResetModalOpen(true);
+  };
+
+  const closeResetModal = () => {
+    if (isSubmittingReset) return;
+    setResetModalOpen(false);
+    setResetStep("confirm");
+    setResetReason("");
+  };
+
+  // --- Actual reset (called after confirm + optional reason) ---
+  const performReset = async (finalReason: string) => {
     if (!lastReset) return;
-    
-    // Calculate what the user lost before resetting
+    setIsSubmittingReset(true);
+
     const now = Date.now();
     const diff = Math.floor((now - lastReset) / 1000);
     const d = Math.floor(diff / 86400);
     const h = Math.floor((diff % 86400) / 3600);
     const m = Math.floor((diff % 3600) / 60);
     const s = diff % 60;
-    
-    // Update local state instantly (no UI delay)
-    setLastReset(now);
-    localStorage.setItem("streak_last_reset", now.toString());
+    const streakLostStr = `${d}d ${h}h ${m}m ${s}s`;
+    const timestampStr = new Date(now).toISOString();
 
-    // Fire & Forget fetch request in the background
-    fetch("/api/relapse", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        timestamp: new Date().toISOString(),
-        streakLost: `${d}d ${h}h ${m}m ${s}s`,
-        reason: "Quick reset from dashboard",
-      }),
-    }).catch(err => console.error("Background logging failed:", err));
+    // 1️⃣ localStorage
+    try {
+      const existing: Array<{ timestamp: string; streakLost: string; reason: string }> =
+        JSON.parse(localStorage.getItem("relapse_logs") || "[]");
+      existing.push({ timestamp: timestampStr, streakLost: streakLostStr, reason: finalReason });
+      localStorage.setItem("relapse_logs", JSON.stringify(existing));
+      localStorage.setItem("last_relapse_reason", finalReason);
+      localStorage.setItem("streak_last_reset", now.toString());
+    } catch (e) {
+      console.error("Failed to save relapse locally:", e);
+    }
+
+    // 2️⃣ Reset UI instantly
+    setLastReset(now);
+
+    // 3️⃣ Fire & forget → /api/relapse (writes to Google Sheet)
+    try {
+      await fetch("/api/relapse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          timestamp: timestampStr,
+          streakLost: streakLostStr,
+          reason: finalReason,
+        }),
+      });
+    } catch (e) {
+      console.error("Failed to log relapse to sheet:", e);
+    }
+
+    setIsSubmittingReset(false);
+    setResetModalOpen(false);
+    setResetStep("confirm");
+    setResetReason("");
   };
 
   const progressPercent =
-    Math.round((dailyTasks.filter((t) => t.completed).length / dailyTasks.length) * 100) || 0;
+    dailyTasks.length > 0
+      ? Math.round((dailyTasks.filter((t) => t.completed).length / dailyTasks.length) * 100)
+      : 0;
   const circumference = 2 * Math.PI * 18;
 
   if (isLoading)
@@ -485,145 +653,165 @@ export default function DashboardPage() {
     );
 
   return (
-    <>
-      <style dangerouslySetInnerHTML={{ __html: `
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-      `}} />
-      <div className="fixed inset-0 w-screen h-screen bg-slate-50 flex justify-center overflow-hidden">
-        <main className="flex flex-col h-full w-full max-w-md bg-slate-50 shadow-2xl relative">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="flex flex-col h-full w-full"
+    <div
+      className="fixed inset-0 w-full bg-slate-50 flex justify-center overflow-hidden"
+      style={{ height: "100dvh" }}
+    >
+      <main className="flex flex-col h-full w-full max-w-md bg-slate-50 shadow-2xl relative">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="flex flex-col h-full w-full"
+        >
+          {/* Safe-area aware header */}
+          <header
+            className="px-5 pb-4 flex items-center justify-end shrink-0 w-full mx-auto"
+            style={{ paddingTop: "max(2.5rem, env(safe-area-inset-top))" }}
           >
-            <header className="px-5 pt-10 pb-4 flex items-center justify-end shrink-0 w-full mx-auto">
-              <button
-                onClick={() => router.push("/profile")}
-                className="w-10 h-10 bg-white border border-slate-200 shadow-sm rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-50 transition-colors"
+            <button
+              onClick={() => router.push("/profile")}
+              className="w-10 h-10 bg-white border border-slate-200 shadow-sm rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-50 transition-colors"
+            >
+              <User className="w-5 h-5" />
+            </button>
+          </header>
+
+          <div
+            className="flex-1 px-5 flex flex-col gap-5 w-full mx-auto overflow-y-auto no-scrollbar"
+            style={{
+              paddingBottom: "calc(7rem + env(safe-area-inset-bottom))",
+            }}
+          >
+            <div className="shrink-0">
+              <StreakSection lastReset={lastReset} />
+            </div>
+
+            <div className="shrink-0">
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={handleMarkUrge}
+                className="w-full py-4 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-lg tracking-wide relative overflow-hidden"
+                style={{
+                  background: "linear-gradient(to right, #F9A12A, #F57C00)",
+                  boxShadow: "0 0 20px rgba(245, 124, 0, 0.15)",
+                }}
               >
-                <User className="w-5 h-5" />
-              </button>
-            </header>
-
-            <div className="flex-1 px-5 pb-32 flex flex-col gap-5 w-full mx-auto overflow-y-auto no-scrollbar">
-              
-              <div className="shrink-0">
-                <StreakSection lastReset={lastReset} />
-              </div>
-
-              <div className="shrink-0">
-                <motion.button
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleMarkUrge}
-                  className="w-full py-4 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-lg tracking-wide relative overflow-hidden"
+                <span
+                  className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
                   style={{
-                    background: "linear-gradient(to right, #F9A12A, #F57C00)",
-                    boxShadow: "0 0 20px rgba(245, 124, 0, 0.15)",
+                    background: "linear-gradient(to bottom, #FFC56E, transparent)",
+                    opacity: 0.4,
                   }}
-                >
-                  <span
-                    className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
-                    style={{
-                      background: "linear-gradient(to bottom, #FFC56E, transparent)",
-                      opacity: 0.4,
-                    }}
-                  />
-                  <Zap className="w-5 h-5" fill="currentColor" /> Urges Present
-                </motion.button>
-              </div>
+                />
+                <Zap className="w-5 h-5" fill="currentColor" /> Urges Present
+              </motion.button>
+            </div>
 
-              {/* ACTION BUTTONS (PANIC + RESET) */}
-              <div className="flex gap-4 shrink-0">
-                <motion.button
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => router.push("/panic")}
-                  className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-[1rem] tracking-wide bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:bg-red-600 transition-colors"
-                >
-                  <Siren className="w-5 h-5" /> Panic
-                </motion.button>
+            {/* ACTION BUTTONS (PANIC + RESET) */}
+            <div className="flex gap-4 shrink-0">
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={() => router.push("/panic")}
+                className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-[1rem] tracking-wide bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:bg-red-600 transition-colors"
+              >
+                <Siren className="w-5 h-5" /> Panic
+              </motion.button>
 
-                <motion.button
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleBackgroundReset}
-                  className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-slate-600 bg-white border-2 border-slate-200 font-bold text-[1rem] tracking-wide hover:bg-slate-50 transition-colors"
-                >
-                  <RotateCcw className="w-4 h-4" /> Reset
-                </motion.button>
-              </div>
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={handleResetClick}
+                className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-slate-600 bg-white border-2 border-slate-200 font-bold text-[1rem] tracking-wide hover:bg-slate-50 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" /> Reset
+              </motion.button>
+            </div>
 
-              <div className="bg-white rounded-[1.6rem] p-4 shadow-sm border border-slate-100 w-full flex flex-col">
-                <div className="flex justify-between items-center mb-4 px-1">
-                  <h2 className="text-lg font-extrabold text-slate-800">Daily Challenges</h2>
-                  <div className="relative flex items-center justify-center w-12 h-12">
-                    <svg className="transform -rotate-90 w-12 h-12">
-                      <circle
-                        cx="24"
-                        cy="24"
-                        r="18"
-                        stroke="#f1f5f9"
-                        strokeWidth="4"
-                        fill="transparent"
-                      />
-                      <motion.circle
-                        cx="24"
-                        cy="24"
-                        r="18"
-                        stroke="#3b82f6"
-                        strokeWidth="4"
-                        fill="transparent"
-                        strokeLinecap="round"
-                        strokeDasharray={circumference}
-                        animate={{
-                          strokeDashoffset: circumference - (progressPercent / 100) * circumference,
-                        }}
-                      />
-                    </svg>
-                    <span className="absolute text-[10px] font-bold text-slate-700">
-                      {progressPercent}%
-                    </span>
-                  </div>
+            <div className="bg-white rounded-[1.6rem] p-4 shadow-sm border border-slate-100 w-full flex flex-col">
+              <div className="flex justify-between items-center mb-4 px-1">
+                <h2 className="text-lg font-extrabold text-slate-800">Daily Challenges</h2>
+                <div className="relative flex items-center justify-center w-12 h-12">
+                  <svg className="transform -rotate-90 w-12 h-12">
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r="18"
+                      stroke="#f1f5f9"
+                      strokeWidth="4"
+                      fill="transparent"
+                    />
+                    <motion.circle
+                      cx="24"
+                      cy="24"
+                      r="18"
+                      stroke="#3b82f6"
+                      strokeWidth="4"
+                      fill="transparent"
+                      strokeLinecap="round"
+                      strokeDasharray={circumference}
+                      animate={{
+                        strokeDashoffset:
+                          circumference - (progressPercent / 100) * circumference,
+                      }}
+                    />
+                  </svg>
+                  <span className="absolute text-[10px] font-bold text-slate-700">
+                    {progressPercent}%
+                  </span>
                 </div>
-                <div className="space-y-2">
-                  {dailyTasks.map((task) => (
-                    <button
-                      key={task.id}
-                      onClick={() => completeTask(task.id)}
-                      disabled={task.completed}
-                      className={`w-full flex items-center p-3 rounded-xl border transition-all ${
+              </div>
+              <div className="space-y-2">
+                {dailyTasks.map((task) => (
+                  <button
+                    key={task.id}
+                    onClick={() => completeTask(task.id)}
+                    disabled={task.completed}
+                    className={`w-full flex items-center p-3 rounded-xl border transition-all ${
+                      task.completed
+                        ? "bg-slate-50 border-slate-200 text-slate-400 cursor-default"
+                        : "bg-white border-slate-100 hover:border-blue-200 text-slate-700 cursor-pointer"
+                    }`}
+                  >
+                    <div
+                      className={`w-5 h-5 rounded-full mr-3 flex items-center justify-center transition-colors ${
                         task.completed
-                          ? "bg-slate-50 border-slate-200 text-slate-400 cursor-default"
-                          : "bg-white border-slate-100 hover:border-blue-200 text-slate-700 cursor-pointer"
+                          ? "bg-green-500 text-white"
+                          : "bg-slate-100 border-2 border-slate-200"
                       }`}
                     >
-                      <div
-                        className={`w-5 h-5 rounded-full mr-3 flex items-center justify-center transition-colors ${
-                          task.completed
-                            ? "bg-green-500 text-white"
-                            : "bg-slate-100 border-2 border-slate-200"
-                        }`}
-                      >
-                        <Check className="w-3 h-3" strokeWidth={3} />
-                      </div>
-                      <span className="font-semibold text-sm truncate">{task.text}</span>
-                    </button>
-                  ))}
-                </div>
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </div>
+                    <span className="font-semibold text-sm truncate">{task.text}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          </motion.div>
+          </div>
+        </motion.div>
 
-          <BottomNav />
+        <BottomNav />
 
-          <AnimatePresence>
-            {activeModal === "orb" && <OrbModal onClose={() => setActiveModal("none")} />}
-            {activeModal === "reflection" && (
-              <ReflectionModal onClose={() => setActiveModal("none")} />
-            )}
-            {activeModal === "feedback" && <FeedbackScreen onClose={handleFeedbackClose} />}
-          </AnimatePresence>
-        </main>
-      </div>
-    </>
+        <AnimatePresence>
+          {activeModal === "orb" && <OrbModal onClose={() => setActiveModal("none")} />}
+          {activeModal === "reflection" && (
+            <ReflectionModal onClose={() => setActiveModal("none")} />
+          )}
+          {activeModal === "feedback" && <FeedbackScreen onClose={handleFeedbackClose} />}
+        </AnimatePresence>
+
+        <AnimatePresence>
+          {resetModalOpen && (
+            <ResetModal
+              onClose={closeResetModal}
+              onSubmit={performReset}
+              isSubmitting={isSubmittingReset}
+              reason={resetReason}
+              setReason={setResetReason}
+              step={resetStep}
+              setStep={setResetStep}
+            />
+          )}
+        </AnimatePresence>
+      </main>
+    </div>
   );
 }
