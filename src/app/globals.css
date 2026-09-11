@@ -1,27 +1,90 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FAF9F6;
+  --foreground: #0B132B;
+  --card: #FFFFFF;
+  --card-foreground: #0B132B;
+  --muted: #F1F5F9;
+  --muted-foreground: #64748B;
+  --border: #E2E8F0;
+  --accent: #0D9488;
+  --accent-foreground: #FFFFFF;
+  --accent-mint: #2DD4BF;
+  --success: #10B981;
+  --emergency: #E05252;
+}
+
+.dark {
+  --background: #070D1B;
+  --foreground: #F8FAFC;
+  --card: #0F172A;
+  --card-foreground: #F8FAFC;
+  --muted: #1E293B;
+  --muted-foreground: #94A3B8;
+  --border: #1E293B;
+  --accent: #0D9488;
+  --accent-foreground: #FFFFFF;
+  --accent-mint: #2DD4BF;
+  --success: #10B981;
+  --emergency: #E05252;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-mint: var(--accent-mint);
+  --color-success: var(--success);
+  --color-emergency: var(--emergency);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+  overscroll-behavior: none;
 }
 
+/* Low-end device GPU hardware acceleration */
+.gpu-layer {
+  transform: translateZ(0);
+  will-change: transform, opacity;
+}
+
+/* Scrollbar utilities */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.dark button[class*="border"],
+.dark a[class*="border"] {
+  border-width: 2px;
+}
+
+.dark button[class*="border-0"],
+.dark a[class*="border-0"],
+.dark button[class*="border-none"],
+.dark a[class*="border-none"] {
+  border-width: 0px;
+}

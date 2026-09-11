@@ -49,16 +49,16 @@ export default function TasksPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6 flex flex-col">
+    <main className="min-h-screen bg-background p-6 flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-12">
         <button 
           onClick={() => router.push("/dashboard")} 
-          className="w-10 h-10 bg-white rounded-full shadow-sm flex items-center justify-center text-slate-600 hover:bg-slate-100 transition-colors"
+          className="w-10 h-10 bg-card border border-border rounded-full shadow-sm flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
-        <h1 className="text-xl font-bold text-slate-800">Your Daily Task</h1>
+        <h1 className="text-xl font-bold text-foreground">Your Daily Task</h1>
         <div className="w-10" /> {/* Spacer for alignment */}
       </div>
 
@@ -68,13 +68,13 @@ export default function TasksPage() {
           key={currentTask} // Animates every time the task changes
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          className="bg-white w-full max-w-sm rounded-3xl p-8 shadow-xl shadow-slate-200/50 border border-slate-100 text-center"
+          className="bg-card w-full max-w-sm rounded-3xl p-8 shadow-xl border border-border text-center"
         >
-          <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CheckCircle2 className={`w-8 h-8 ${isCompleted ? 'text-green-500' : 'text-blue-500'}`} />
+          <div className="w-16 h-16 bg-accent/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle2 className={`w-8 h-8 ${isCompleted ? 'text-green-500' : 'text-accent'}`} />
           </div>
           
-          <h2 className="text-2xl font-bold text-slate-800 mb-6 leading-tight">
+          <h2 className="text-2xl font-bold text-card-foreground mb-6 leading-tight">
             {currentTask}
           </h2>
 
@@ -82,13 +82,13 @@ export default function TasksPage() {
             <div className="flex flex-col gap-3">
               <button 
                 onClick={() => setIsCompleted(true)}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl transition-colors shadow-lg shadow-blue-200"
+                className="w-full bg-accent hover:opacity-90 text-accent-foreground font-bold py-4 rounded-xl transition-all shadow-lg"
               >
                 I Did It
               </button>
               <button 
                 onClick={generateRandomTask}
-                className="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
+                className="w-full bg-muted border border-border hover:bg-muted/80 text-card-foreground font-semibold py-4 rounded-xl transition-colors flex items-center justify-center gap-2"
               >
                 <RefreshCw className="w-4 h-4" /> Pick Another
               </button>
@@ -99,10 +99,10 @@ export default function TasksPage() {
               animate={{ opacity: 1, scale: 1 }}
               className="py-4"
             >
-              <p className="text-green-600 font-bold text-lg mb-4">Awesome job!</p>
+              <p className="text-green-500 font-bold text-lg mb-4">Awesome job!</p>
               <button 
                 onClick={() => router.push("/dashboard")}
-                className="text-slate-500 font-medium hover:text-slate-800 underline"
+                className="text-muted-foreground font-medium hover:text-foreground underline"
               >
                 Back to Dashboard
               </button>

@@ -17,7 +17,7 @@ export default function BottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-lg border-t border-slate-100 px-10 py-4 flex justify-around items-center z-40 max-w-md mx-auto rounded-t-[2rem] shadow-[0_-8px_30px_rgb(0,0,0,0.04)]">
+    <nav className="fixed bottom-0 left-0 right-0 bg-card/80 backdrop-blur-lg border-t border-border px-10 py-4 flex justify-around items-center z-40 max-w-md mx-auto rounded-t-[2rem] shadow-[0_-8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_-8px_30px_rgb(0,0,0,0.2)]">
       {navItems.map((item) => {
         const isActive = pathname === item.path;
         return (
@@ -28,8 +28,8 @@ export default function BottomNav() {
             className={cn(
               "p-3 rounded-2xl transition-all duration-300 w-16 flex justify-center",
               isActive
-                ? "bg-blue-50 text-blue-600 shadow-sm"
-                : "text-slate-400 hover:text-slate-600"
+                ? "bg-accent/10 text-accent shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
             )}
           >
             <item.icon

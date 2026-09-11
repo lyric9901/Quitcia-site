@@ -11,6 +11,7 @@ import PostHogPageView from "@/components/PostHogPageView";
 import WelcomeSocialPopup from "@/components/WelcomeSocialPopup";
 
 import { Analytics } from "@vercel/analytics/next";
+import { ThemeProvider } from "@/providers/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -90,23 +91,25 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
-        <PostHogProvider>
-          <PostHogPageView />
-          {children}
-          <OfflineManager />
-        </PostHogProvider>
-        {/* Render the First-Time Social Popup */}
-        <WelcomeSocialPopup />
-        
-        {/* Render the PWA Install Popup globally */}
-        <InstallPopup />
+        <ThemeProvider>
+          <PostHogProvider>
+            <PostHogPageView />
+            {children}
+            <OfflineManager />
+          </PostHogProvider>
+          {/* Render the First-Time Social Popup */}
+          <WelcomeSocialPopup />
+          
+          {/* Render the PWA Install Popup globally */}
+          <InstallPopup />
 
-        {/* Android-only: request fullscreen on first tap to hide browser chrome */}
-        <MobileFullscreen />
-        
-        <Analytics />
+          {/* Android-only: request fullscreen on first tap to hide browser chrome */}
+          <MobileFullscreen />
+          
+          <Analytics />
+        </ThemeProvider>
       </body>
     </html>
   );

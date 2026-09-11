@@ -83,7 +83,7 @@ export default function StreakTracker() {
       <div className="flex flex-col items-center justify-center m-2">
         <div className="relative w-24 h-24 flex items-center justify-center">
           <svg className="absolute top-0 left-0 w-full h-full transform -rotate-90">
-            <circle cx="48" cy="48" r={radius} stroke="#e5e7eb" strokeWidth="6" fill="transparent" />
+            <circle cx="48" cy="48" r={radius} stroke="var(--muted)" strokeWidth="6" fill="transparent" />
             <circle
               cx="48"
               cy="48"
@@ -96,16 +96,16 @@ export default function StreakTracker() {
               className="transition-all duration-1000 ease-linear"
             />
           </svg>
-          <span className="text-xl font-bold text-gray-800">{value}</span>
+          <span className="text-xl font-bold text-card-foreground">{value}</span>
         </div>
-        <span className="text-sm font-semibold text-gray-500 mt-2 uppercase tracking-wider">{label}</span>
+        <span className="text-sm font-semibold text-muted-foreground mt-2 uppercase tracking-wider">{label}</span>
       </div>
     );
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-8 bg-gray-50 rounded-2xl shadow-lg border border-gray-100">
-      <h2 className="text-2xl font-extrabold text-gray-900 mb-6">Current Streak 🔥</h2>
+    <div className="flex flex-col items-center justify-center p-8 bg-card rounded-2xl shadow-lg border border-border">
+      <h2 className="text-2xl font-extrabold text-card-foreground mb-6">Current Streak 🔥</h2>
       
       <div className="flex flex-wrap justify-center items-center mb-8">
         <CircleDisplay value={timeLeft.d} max={30} color="#3b82f6" label="Days" />
@@ -116,22 +116,22 @@ export default function StreakTracker() {
 
       <button
         onClick={handleResetClick}
-        className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 transition-colors shadow-md hover:shadow-lg active:scale-95"
+        className="px-8 py-3 bg-red-500 text-white font-bold rounded-full hover:bg-red-600 border border-red-400 dark:border-red-600 transition-colors shadow-md hover:shadow-lg active:scale-95"
       >
         Reset Streak 💀
       </button>
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-3xl w-full max-w-md shadow-2xl">
-            <h3 className="text-2xl font-black text-gray-900 mb-2">Relapse Log</h3>
-            <p className="text-gray-600 font-medium italic mb-6">"{quote}"</p>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-card p-8 rounded-3xl w-full max-w-md shadow-2xl border border-border">
+            <h3 className="text-2xl font-black text-card-foreground mb-2">Relapse Log</h3>
+            <p className="text-muted-foreground font-medium italic mb-6">"{quote}"</p>
             
-            <label className="block text-sm font-bold text-gray-700 mb-2">What made you relapse?</label>
+            <label className="block text-sm font-bold text-card-foreground mb-2">What made you relapse?</label>
             <textarea
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full p-4 border border-gray-300 rounded-xl mb-6 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-all"
+              className="w-full p-4 bg-muted text-card-foreground border border-border rounded-xl mb-6 focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-all"
               rows={4}
               placeholder="Be honest with yourself..."
             />
@@ -139,7 +139,7 @@ export default function StreakTracker() {
             <div className="flex justify-end gap-4">
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2 text-gray-600 font-bold hover:bg-gray-100 rounded-lg transition-colors"
+                className="px-5 py-2 border border-border text-muted-foreground font-bold hover:bg-muted rounded-xl transition-colors"
                 disabled={isSubmitting}
               >
                 Cancel
@@ -147,7 +147,7 @@ export default function StreakTracker() {
               <button
                 onClick={submitRelapse}
                 disabled={!reason.trim() || isSubmitting}
-                className="px-5 py-2 bg-black text-white font-bold rounded-lg hover:bg-gray-800 disabled:opacity-50 transition-all"
+                className="px-5 py-2 bg-red-500 hover:bg-red-600 text-white font-bold rounded-xl border border-red-400 dark:border-red-600 disabled:opacity-50 transition-all"
               >
                 {isSubmitting ? "Logging..." : "Log & Reset"}
               </button>

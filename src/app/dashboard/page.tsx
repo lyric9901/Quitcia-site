@@ -90,7 +90,7 @@ const CircleDisplay = ({
     <div className="flex flex-col items-center justify-center">
       <div className="relative w-14 h-14 flex items-center justify-center mb-1">
         <svg className="absolute top-0 left-0 w-full h-full transform -rotate-90">
-          <circle cx="28" cy="28" r={radius} stroke="#f1f5f9" strokeWidth="4" fill="transparent" />
+          <circle cx="28" cy="28" r={radius} stroke="var(--muted)" strokeWidth="4" fill="transparent" />
           <circle
             cx="28"
             cy="28"
@@ -106,9 +106,9 @@ const CircleDisplay = ({
             }}
           />
         </svg>
-        <span className="text-sm font-bold text-slate-800 relative z-10">{value}</span>
+        <span className="text-sm font-bold text-card-foreground relative z-10">{value}</span>
       </div>
-      <div className="flex items-center gap-1 text-slate-500">
+      <div className="flex items-center gap-1 text-muted-foreground">
         <Icon className="w-3 h-3" />
         <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
       </div>
@@ -139,9 +139,9 @@ const StreakSection = ({ lastReset }: { lastReset: number | null }) => {
   }, [lastReset]);
 
   return (
-    <div className="bg-white rounded-[1.6rem] p-5 shadow-sm border border-slate-100 w-full flex flex-col relative overflow-hidden">
+    <div className="bg-card rounded-[1.6rem] p-5 shadow-sm border border-border w-full flex flex-col relative overflow-hidden">
       <div className="flex justify-between items-center mb-5">
-        <h2 className="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+        <h2 className="text-lg font-extrabold text-card-foreground flex items-center gap-2">
           <Flame className="w-5 h-5 text-orange-500" fill="currentColor" /> Current Streak
         </h2>
       </div>
@@ -647,17 +647,17 @@ export default function DashboardPage() {
 
   if (isLoading)
     return (
-      <div className="h-[100dvh] bg-slate-50 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+      <div className="h-[100dvh] bg-background flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin"></div>
       </div>
     );
 
   return (
     <div
-      className="fixed inset-0 w-full bg-slate-50 flex justify-center overflow-hidden"
+      className="fixed inset-0 w-full bg-background flex justify-center overflow-hidden"
       style={{ height: "100dvh" }}
     >
-      <main className="flex flex-col h-full w-full max-w-md bg-slate-50 shadow-2xl relative">
+      <main className="flex flex-col h-full w-full max-w-md bg-background shadow-2xl relative">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -670,7 +670,7 @@ export default function DashboardPage() {
           >
             <button
               onClick={() => router.push("/profile")}
-              className="w-10 h-10 bg-white border border-slate-200 shadow-sm rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-50 transition-colors"
+              className="w-10 h-10 bg-card border border-border shadow-sm rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"
             >
               <User className="w-5 h-5" />
             </button>
@@ -708,79 +708,96 @@ export default function DashboardPage() {
             </div>
 
             {/* ACTION BUTTONS (PANIC + RESET) */}
-            <div className="flex gap-4 shrink-0">
+            <div className="flex gap-3 shrink-0">
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={() => router.push("/panic")}
-                className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-[1rem] tracking-wide bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:bg-red-600 transition-colors"
+                className="flex-1 py-3 flex items-center justify-center gap-2 rounded-[1.2rem] text-white font-bold text-base tracking-wide bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:bg-red-600 transition-colors border border-red-400 dark:border-red-600"
               >
-                <Siren className="w-5 h-5" /> Panic
+                <Siren className="w-4 h-4" /> Panic
               </motion.button>
 
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 onClick={handleResetClick}
-                className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.27rem] text-slate-600 bg-white border-2 border-slate-200 font-bold text-[1rem] tracking-wide hover:bg-slate-50 transition-colors"
+                className="flex-1 py-3 flex items-center justify-center gap-2 rounded-[1.2rem] text-card-foreground bg-card border border-border font-bold text-base tracking-wide hover:bg-muted transition-colors shadow-sm"
               >
                 <RotateCcw className="w-4 h-4" /> Reset
               </motion.button>
             </div>
 
-            <div className="bg-white rounded-[1.6rem] p-4 shadow-sm border border-slate-100 w-full flex flex-col">
-              <div className="flex justify-between items-center mb-4 px-1">
-                <h2 className="text-lg font-extrabold text-slate-800">Daily Challenges</h2>
-                <div className="relative flex items-center justify-center w-12 h-12">
-                  <svg className="transform -rotate-90 w-12 h-12">
+            {/* DAILY CHALLENGES CARD */}
+            <div className="bg-card rounded-[1.4rem] p-3.5 shadow-sm border border-border w-full flex flex-col shrink-0">
+              <div className="flex justify-between items-center mb-2.5 px-1">
+                <h2 className="text-base font-extrabold text-card-foreground">Daily Challenges</h2>
+                <div className="relative flex items-center justify-center w-10 h-10">
+                  <svg className="transform -rotate-90 w-10 h-10">
                     <circle
-                      cx="24"
-                      cy="24"
-                      r="18"
-                      stroke="#f1f5f9"
-                      strokeWidth="4"
+                      cx="20"
+                      cy="20"
+                      r="15"
+                      stroke="var(--muted)"
+                      strokeWidth="3.5"
                       fill="transparent"
                     />
                     <motion.circle
-                      cx="24"
-                      cy="24"
-                      r="18"
-                      stroke="#3b82f6"
-                      strokeWidth="4"
+                      cx="20"
+                      cy="20"
+                      r="15"
+                      stroke="var(--accent)"
+                      strokeWidth="3.5"
                       fill="transparent"
                       strokeLinecap="round"
-                      strokeDasharray={circumference}
+                      strokeDasharray={2 * Math.PI * 15}
                       animate={{
                         strokeDashoffset:
-                          circumference - (progressPercent / 100) * circumference,
+                          (2 * Math.PI * 15) - (progressPercent / 100) * (2 * Math.PI * 15),
                       }}
                     />
                   </svg>
-                  <span className="absolute text-[10px] font-bold text-slate-700">
+                  <span className="absolute text-[9px] font-bold text-card-foreground">
                     {progressPercent}%
                   </span>
                 </div>
               </div>
-              <div className="space-y-2">
+
+              {/* Small Congratulation Message when all tasks are completed */}
+              {progressPercent === 100 && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="mb-2.5 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center flex items-center justify-center gap-1.5"
+                >
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    🎉 All tasks completed for today! Great job!
+                  </span>
+                </motion.div>
+              )}
+
+              <div className="space-y-1.5">
                 {dailyTasks.map((task) => (
                   <button
                     key={task.id}
                     onClick={() => completeTask(task.id)}
                     disabled={task.completed}
-                    className={`w-full flex items-center p-3 rounded-xl border transition-all ${
+                    className={`w-full flex items-center p-2.5 rounded-xl border transition-all text-left ${
                       task.completed
-                        ? "bg-slate-50 border-slate-200 text-slate-400 cursor-default"
-                        : "bg-white border-slate-100 hover:border-blue-200 text-slate-700 cursor-pointer"
+                        ? "bg-muted/40 border-border text-muted-foreground cursor-default"
+                        : "bg-muted/70 border-border hover:border-accent text-card-foreground cursor-pointer"
                     }`}
                   >
                     <div
-                      className={`w-5 h-5 rounded-full mr-3 flex items-center justify-center transition-colors ${
+                      className={`w-4 h-4 rounded-full mr-2.5 flex items-center justify-center shrink-0 transition-colors ${
                         task.completed
-                          ? "bg-green-500 text-white"
-                          : "bg-slate-100 border-2 border-slate-200"
+                          ? "bg-emerald-500 text-white"
+                          : "bg-background border border-border"
                       }`}
                     >
                       <Check className="w-3 h-3" strokeWidth={3} />
                     </div>
-                    <span className="font-semibold text-sm truncate">{task.text}</span>
+                    <span className={`font-semibold text-xs truncate ${task.completed ? 'line-through opacity-75' : ''}`}>
+                      {task.text}
+                    </span>
                   </button>
                 ))}
               </div>

@@ -44,12 +44,12 @@ export default function DailyCheckIn({ children }: { children: React.ReactNode }
 
   // Otherwise, show the Daily Check-in UI
   return (
-    <div className="fixed inset-0 z-[200] flex flex-col justify-between bg-white px-6 pb-10 pt-20 animate-in fade-in duration-500">
+    <div className="fixed inset-0 z-[200] flex flex-col justify-between bg-background px-6 pb-10 pt-20 animate-in fade-in duration-500">
       
       {/* Top Graphic / Illustration */}
       <div className="flex flex-1 flex-col items-center justify-center">
-        {/* Glowing Orb updated for light theme */}
-        <div className="relative mb-12 flex h-56 w-56 items-center justify-center rounded-full bg-gradient-to-tr from-orange-50 to-yellow-50 shadow-[0_0_80px_rgba(249,115,22,0.15)] border border-orange-100">
+        {/* Glowing Orb updated for light/dark theme */}
+        <div className="relative mb-12 flex h-56 w-56 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500/10 to-orange-500/10 shadow-[0_0_80px_rgba(249,115,22,0.15)] border border-orange-500/20">
           <div className="absolute h-36 w-36 rounded-full bg-gradient-to-tr from-orange-400 to-yellow-300 blur-[2px] opacity-90 shadow-inner"></div>
           
           {/* Simple Sparkle SVGs */}
@@ -59,13 +59,13 @@ export default function DailyCheckIn({ children }: { children: React.ReactNode }
 
         {/* Text Content */}
         <div className="text-center">
-          <h1 className="mb-3 text-4xl font-extrabold tracking-tight text-gray-900">
+          <h1 className="mb-3 text-4xl font-extrabold tracking-tight text-foreground">
             Good Morning
           </h1>
-          <h2 className="mb-4 text-xl font-medium text-gray-700">
+          <h2 className="mb-4 text-xl font-medium text-muted-foreground">
             Ready to conquer the day?
           </h2>
-          <p className="mx-auto max-w-[280px] text-[15px] leading-relaxed text-gray-500">
+          <p className="mx-auto max-w-[280px] text-[15px] leading-relaxed text-muted-foreground">
             Take a deep breath, review your goals, and let's start fresh.
           </p>
         </div>
@@ -75,7 +75,7 @@ export default function DailyCheckIn({ children }: { children: React.ReactNode }
       <div className="w-full">
         <button
           onClick={handleReady}
-          className="w-full rounded-2xl bg-gray-900 px-4 py-4 text-[17px] font-bold text-white transition-transform hover:bg-gray-800 active:scale-[0.98] shadow-xl shadow-gray-900/20"
+          className="w-full rounded-2xl bg-accent hover:opacity-90 text-accent-foreground px-4 py-4 text-[17px] font-bold transition-transform active:scale-[0.98] shadow-xl border border-accent"
         >
           I'm ready for today
         </button>
