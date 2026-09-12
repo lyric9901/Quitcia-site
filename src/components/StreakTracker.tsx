@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { addRelapseLog } from "@/lib/localStore";
 
 const MOTIVATIONAL_QUOTES = [
   "Bro, a setback is just a setup for a comeback. Lock in. 🔥",
@@ -52,17 +53,26 @@ export default function StreakTracker() {
   const submitRelapse = async () => {
     if (!reason.trim()) return;
     setIsSubmitting(true);
+
+    const timestampStr = new Date().toISOString();
+    const streakLostStr = `${timeLeft.d}d ${timeLeft.h}h ${timeLeft.m}m ${timeLeft.s}s`;
+
+    addRelapseLog({
+      timestamp: timestampStr,
+      streakLost: streakLostStr,
+      reason: reason,
+    });
     
     // Send to our Next.js API route
     await fetch("/api/relapse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        timestamp: new Date().toISOString(),
-        streakLost: `${timeLeft.d}d ${timeLeft.h}h ${timeLeft.m}m ${timeLeft.s}s`,
+        timestamp: timestampStr,
+        streakLost: streakLostStr,
         reason: reason
       })
-    });
+    }).catch(() => {});
 
     const now = Date.now();
     setLastReset(now);

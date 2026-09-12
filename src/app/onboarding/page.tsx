@@ -1,13 +1,13 @@
 // src/app/onboarding/page.tsx
 "use client";
-import { auth, db } from "@/lib/firebase";
-import { doc, setDoc } from "firebase/firestore";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged } from "firebase/auth";
+import { saveUserProfile } from "@/lib/localStore";
+import { usePostHog } from "posthog-js/react";
 
 export default function Onboarding() {
   const router = useRouter();
+  const posthog = usePostHog();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -24,17 +24,7 @@ export default function Onboarding() {
 
   const totalSteps = 6;
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        router.push("/");
-      }
-    });
-    return unsubscribe;
-  }, [router]);
-
   const handleNext = () => {
-    // The error was here: missing the '<' operator
     if (step < totalSteps) setStep(step + 1);
   };
 
@@ -45,31 +35,36 @@ export default function Onboarding() {
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
-      // 1. Send data to Google Sheets API (Fire and forget - do NOT await so flow is instant)
+      // Save user profile 100% locally
+      saveUserProfile({
+        name: formData.name,
+        age: formData.age,
+        q1: formData.q1,
+        q2: formData.q2,
+        q3: formData.q3,
+        q4: formData.q4,
+        q5_usedOtherTools: formData.q5_usedOtherTools,
+        q6_toolFeedback: formData.q6_toolFeedback,
+      });
+
+      // PostHog analytics event
+      if (posthog) {
+        posthog.capture("Onboarding Completed", {
+          age: formData.age,
+          duration_dealing: formData.q1,
+          handling_method: formData.q2,
+          reason_for_quitting: formData.q4,
+        });
+      }
+
+      // Fire and forget optional sheets endpoint if reachable
       fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
-      })
-      .then(async (res) => {
-        if (!res.ok) {
-          const data = await res.json();
-          console.error("Sheets API failed:", data.error);
-        } else {
-          console.log("Successfully saved to Sheets!");
-        }
-      })
-      .catch((err) => console.error("Network error calling Sheets API:", err));
+      }).catch(() => {});
 
-      // 2. Save Name to Firebase (We await this so it's ready for the dashboard)
-      if (auth.currentUser) {
-        await setDoc(doc(db, "users", auth.currentUser.uid), {
-          name: formData.name,
-        }, { merge: true });
-      }
-    
       router.push("/dashboard");
-      
     } catch (error) {
       console.error("Error submitting form", error);
       router.push("/dashboard");

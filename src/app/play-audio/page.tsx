@@ -3,8 +3,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
+import { addAudioSession } from "@/lib/localStore";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, X } from "lucide-react";
 import { getOfflineAudioUrl } from "@/lib/offlineAudio";
@@ -262,24 +261,16 @@ export default function PlayAudioPage() {
         localStorage.setItem("lastAudioCompletionTime", Date.now().toString());
       }
 
-      if (current >= 30 && !logged30s && auth.currentUser) {
+      if (current >= 30 && !logged30s) {
         setLogged30s(true);
-        posthog.capture('All-Time Milestone Reached (30s)', { 'Track Name': trackName });
-        try {
-          await addDoc(collection(db, "users", auth.currentUser.uid, "swm_sessions"), {
-            timestamp: serverTimestamp(), type: "SWM_milestone_30s"
-          });
-        } catch (error) { console.error("Logging error", error); }
+        if (posthog) posthog.capture('All-Time Milestone Reached (30s)', { 'Track Name': trackName });
+        addAudioSession({ timestamp: new Date().toISOString(), duration: 30, type: "SWM_milestone_30s" });
       }
 
-      if (current >= 60 && !logged60s && auth.currentUser) {
+      if (current >= 60 && !logged60s) {
         setLogged60s(true);
-        posthog.capture('Daily Progress Milestone Reached (60s)', { 'Track Name': trackName });
-        try {
-          await addDoc(collection(db, "users", auth.currentUser.uid, "swm_sessions"), {
-            timestamp: serverTimestamp(), type: "SWM_milestone_60s"
-          });
-        } catch (error) { console.error("Logging error", error); }
+        if (posthog) posthog.capture('Daily Progress Milestone Reached (60s)', { 'Track Name': trackName });
+        addAudioSession({ timestamp: new Date().toISOString(), duration: 60, type: "SWM_milestone_60s" });
       }
     }
   };
@@ -302,24 +293,25 @@ export default function PlayAudioPage() {
 
       audioRef.current.pause();
 
-      posthog.capture('Audio Session Quit Early', {
-        'Track Name': trackName,
-        'Time Listened (Seconds)': timeListened,
-        'Time Listened (Readable)': `${minutes}m ${seconds}s`,
-        'Completion Percentage (%)': Math.floor(progress),
-        'Hit 30s Milestone': timeListened >= 30 ? "Yes" : "No",
-        'Hit 60s Milestone': timeListened >= 60 ? "Yes" : "No"
-      });
+      if (posthog) {
+        posthog.capture('Audio Session Quit Early', {
+          'Track Name': trackName,
+          'Time Listened (Seconds)': timeListened,
+          'Time Listened (Readable)': `${minutes}m ${seconds}s`,
+          'Completion Percentage (%)': Math.floor(progress),
+          'Hit 30s Milestone': timeListened >= 30 ? "Yes" : "No",
+          'Hit 60s Milestone': timeListened >= 60 ? "Yes" : "No"
+        });
+      }
 
-      // Fire-and-forget: we remove "await" so it logs in the background without delaying the exit
-      addDoc(collection(db, "audio_sessions"), {
-        status: "dropped",
-        timeListened: timeListened,
-        timestamp: serverTimestamp()
-      }).catch((error) => console.error("Error logging drop-off", error));
+      addAudioSession({
+        timestamp: new Date().toISOString(),
+        duration: timeListened,
+        type: "dropped"
+      });
     }
 
-    // Instant transition out (removed the 1000ms setTimeout)
+    // Instant transition out
     router.push("/dashboard");
   };
 
@@ -329,26 +321,23 @@ export default function PlayAudioPage() {
     // Save the exact time the audio player completes
     localStorage.setItem("lastAudioExitTime", Date.now().toString());
 
-    posthog.capture('Audio Session Fully Completed', {
-      'Track Name': trackName,
-      'Counted As Successful Session': "Yes"
-    });
+    if (posthog) {
+      posthog.capture('Audio Session Fully Completed', {
+        'Track Name': trackName,
+        'Counted As Successful Session': "Yes"
+      });
+    }
 
     if (audioRef.current) {
       const timeListened = Math.floor(audioRef.current.duration || 0);
 
-      // NEW: Save the completed duration
       localStorage.setItem("lastAudioListenedDuration", timeListened.toString());
 
-      try {
-        await addDoc(collection(db, "audio_sessions"), {
-          status: "completed",
-          timeListened: timeListened,
-          timestamp: serverTimestamp()
-        });
-      } catch (error) {
-        console.error("Error logging completion", error);
-      }
+      addAudioSession({
+        timestamp: new Date().toISOString(),
+        duration: timeListened,
+        type: "completed"
+      });
     }
 
     setTimeout(() => {

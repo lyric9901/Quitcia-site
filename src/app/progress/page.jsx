@@ -2,14 +2,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import BottomNav from "@/components/BottomNav";
 import { History, Trophy, Lock, Zap, Flame } from "lucide-react";
+import { getStreakLastReset, getRelapseLogs, getAudioSessions } from "@/lib/localStore";
 
 // The Matrix Meme Dopamine Hit List 🧠
 const MEME_REWARDS = {
@@ -24,102 +21,36 @@ const MEME_REWARDS = {
   8: "https://media.giphy.com/media/BWD3CtcaaTRRu/giphy.gif", // Cat vibing
   9: "https://media.giphy.com/media/I9ptvEQrG7332/giphy.gif", // Spongebob rainbow
   10: "https://media.giphy.com/media/b1o4elYH8Tqjm/giphy.gif", // Super Saiyan
-  11: "https://media.giphy.com/media/1nCcUUKc26J2w/giphy.gif", // Naruto run
-  12: "https://media.giphy.com/media/m3SYKzhmod1IY/giphy.gif", // Bruce Wayne
-  13: "https://media.giphy.com/media/RzW0yOpcuYJFe/giphy.gif", // Spiderman meme
-  14: "https://media.giphy.com/media/oR8xobGxob0cg/giphy.gif", // Anime eyes
-  15: "https://media.giphy.com/media/wMqzS9qqe6X2E/giphy.gif", // Spongebob ascending
+  15: "https://media.giphy.com/media/wMqzS9qqe6X2E/giphy.gif", // Ascending
   20: "https://media.giphy.com/media/kwcUK7v8z2wX6/giphy.gif", // Sigma walk
-  25: "https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif", // Mind blown
   30: "https://media.giphy.com/media/3rVfBUa9f0RErtMZBH/giphy.gif" // Matrix Neo dodging bullets
 };
 
 export default function ProgressPage() {
-  const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
-  
   const [todaySessions, setTodaySessions] = useState(0);
-  const [activeDaysCount, setActiveDaysCount] = useState(0);
   const [streakDays, setStreakDays] = useState(0);
   const [relapses, setRelapses] = useState([]);
-  const [week, setWeek] = useState([
-    { day: "M", done: false },
-    { day: "T", done: false },
-    { day: "W", done: false },
-    { day: "T", done: false },
-    { day: "F", done: false },
-    { day: "S", done: false },
-    { day: "S", done: false },
-  ]);
 
   useEffect(() => {
-    // 1. Get streak days & relapse history from local storage immediately for snappy UI
-    const storedReset = localStorage.getItem("streak_last_reset");
-    if (storedReset) {
-      const diff = Date.now() - parseInt(storedReset, 10);
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      setStreakDays(days);
-    }
+    // 1. Get streak days & relapse history from local storage
+    const resetTime = getStreakLastReset();
+    const diff = Math.max(0, Date.now() - resetTime);
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    setStreakDays(days);
 
-    try {
-      const logs = JSON.parse(localStorage.getItem("relapse_logs") || "[]");
-      logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-      setRelapses(logs);
-    } catch (e) {
-      console.error("Error parsing local relapse logs", e);
-    }
+    const logs = getRelapseLogs();
+    logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    setRelapses(logs);
 
-    // 2. Auth & Weekly Firebase Data
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        router.push("/");
-        return;
-      }
-      await fetchWeeklyProgress(user.uid);
-      setIsLoading(false);
-    });
-    return () => unsubscribe();
-  }, [router]);
+    // 2. Local audio sessions today
+    const sessions = getAudioSessions();
+    const todayStr = new Date().toDateString();
+    const todayCount = sessions.filter(s => new Date(s.timestamp).toDateString() === todayStr).length;
+    setTodaySessions(todayCount);
 
-  const fetchWeeklyProgress = async (uid) => {
-    try {
-      const now = new Date();
-      const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      
-      const dayOfWeek = now.getDay() || 7; 
-      const startOfWeek = new Date(startOfDay);
-      startOfWeek.setDate(startOfDay.getDate() - (dayOfWeek - 1));
-
-      const swmRef = collection(db, "users", uid, "swm_sessions");
-      const q = query(swmRef, where("timestamp", ">=", startOfWeek));
-      const querySnapshot = await getDocs(q);
-
-      let todayCount = 0;
-      const newWeekData = [
-        { day: "M", done: false }, { day: "T", done: false }, { day: "W", done: false },
-        { day: "T", done: false }, { day: "F", done: false }, { day: "S", done: false },
-        { day: "S", done: false },
-      ];
-
-      querySnapshot.forEach((doc) => {
-        const date = doc.data().timestamp?.toDate();
-        if (!date) return;
-
-        if (date >= startOfDay) todayCount++;
-
-        const d = date.getDay(); 
-        const index = d === 0 ? 6 : d - 1; 
-        newWeekData[index].done = true;
-      });
-
-      setTodaySessions(todayCount);
-      setWeek(newWeekData);
-      setActiveDaysCount(newWeekData.filter((d) => d.done).length);
-
-    } catch (error) {
-      console.error("Error fetching progress data:", error);
-    }
-  };
+    setIsLoading(false);
+  }, []);
 
   const getWeeklyReflection = (count) => {
     if (count === 0) return "A new week is a fresh start. Take it one step at a time and show up for yourself.";
@@ -129,7 +60,7 @@ export default function ProgressPage() {
     return "A perfect week! You are mastering your urges and building lasting, positive change.";
   };
 
-  // --- Animation Variants (Optimized for low-end devices) ---
+  // --- Animation Variants ---
   const containerVariants = {
     hidden: { opacity: 0 },
     show: { opacity: 1, transition: { staggerChildren: 0.05 } }
@@ -165,7 +96,7 @@ export default function ProgressPage() {
 
   return (
     <div className="fixed inset-0 w-screen h-screen bg-background flex justify-center overflow-hidden">
-      <main className="flex flex-col h-full w-full max-w-sm bg-background shadow-2xl relative">
+      <main className="flex flex-col h-full w-full max-w-md bg-background shadow-2xl relative">
         
         <motion.header 
           initial={{ y: -10, opacity: 0 }} 
@@ -197,7 +128,7 @@ export default function ProgressPage() {
                 {todaySessions}
               </motion.h1>
               <p className="text-foreground mt-1 font-semibold text-sm">
-                Sessions Completed
+                Audio Relief Sessions Completed
               </p>
               <p className="text-muted-foreground text-xs mt-1">Keep showing up. 🚀</p>
             </motion.div>
@@ -220,6 +151,7 @@ export default function ProgressPage() {
                   width={640}
                   height={320}
                   className="w-full h-full object-cover"
+                  unoptimized
                 />
                 <div className="absolute bottom-2 left-2 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full border border-white/20">
                   <p className="text-xs font-bold text-white shadow-sm">
@@ -228,7 +160,7 @@ export default function ProgressPage() {
                 </div>
               </div>
 
-              {nextMilestone && (
+              {nextMilestone !== null && (
                 <div className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-muted-foreground">
                   <Lock className="w-3.5 h-3.5" />
                   <span>Next meme unlocks at Day {nextMilestone}</span>
@@ -236,40 +168,13 @@ export default function ProgressPage() {
               )}
             </motion.div>
 
-            {/* This Week */}
-            <motion.div variants={itemVariants} className="bg-card rounded-[1.2rem] p-4 shadow-sm border border-border">
-              <p className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase mb-3">This Week</p>
-              <div className="flex justify-between px-1">
-                {week.map((d, i) => (
-                  <div key={i} className="flex flex-col items-center gap-2">
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 150, delay: 0.15 + (i * 0.03) }}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors duration-300 ${
-                        d.done ? "bg-emerald-500 border border-emerald-400 text-white" : "bg-muted border border-border"
-                      }`}
-                    />
-                    <span className={`text-[10px] font-bold transition-colors duration-300 ${d.done ? "text-emerald-500 dark:text-emerald-400" : "text-muted-foreground"}`}>
-                      {d.day}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-
-            {/* Weekly Reflection */}
+            {/* Reflection */}
             <motion.div variants={itemVariants} className="bg-card rounded-[1.2rem] p-4 shadow-sm border border-border">
               <p className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase mb-2">Weekly Reflection</p>
               <div className="flex items-start gap-3">
-                <motion.div 
-                  initial={{ height: 0 }}
-                  animate={{ height: "100%" }}
-                  transition={{ duration: 0.4, delay: 0.2 }}
-                  className={`w-1 min-h-[40px] rounded-full shrink-0 ${activeDaysCount > 0 ? 'bg-accent' : 'bg-muted-foreground/30'}`}
-                />
+                <div className="w-1 min-h-[40px] rounded-full shrink-0 bg-accent" />
                 <p className="text-card-foreground font-medium text-xs leading-relaxed">
-                  {getWeeklyReflection(activeDaysCount)}
+                  {getWeeklyReflection(streakDays)}
                 </p>
               </div>
             </motion.div>

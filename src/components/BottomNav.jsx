@@ -2,7 +2,7 @@
 "use client";
 
 import { useRouter, usePathname } from "next/navigation";
-import { LayoutDashboard, BarChart3 } from "lucide-react";
+import { LayoutDashboard, BarChart3, User } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -10,10 +10,10 @@ export default function BottomNav() {
   const router = useRouter();
   const pathname = usePathname();
 
-  // Removed the Profile route from this array
   const navItems = [
     { icon: LayoutDashboard, path: "/dashboard" },
     { icon: BarChart3, path: "/progress" },
+    { icon: User, path: "/profile" },
   ];
 
   return (

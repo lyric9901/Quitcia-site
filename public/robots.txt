@@ -1,0 +1,6 @@
+# robots.txt for Urge Relief (Quitcia)
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://urge-relief.in/sitemap.xml

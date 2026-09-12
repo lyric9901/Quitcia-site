@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { usePostHog } from "posthog-js/react";
 
 function PostHogPageViewImpl() {
@@ -10,10 +10,9 @@ function PostHogPageViewImpl() {
   const posthog = usePostHog();
 
   useEffect(() => {
-    // Track pageviews
     if (pathname && posthog) {
-      let url = window.origin + pathname;
-      if (searchParams.toString()) {
+      let url = window.location.origin + pathname;
+      if (searchParams && searchParams.toString()) {
         url = url + `?${searchParams.toString()}`;
       }
       posthog.capture("$pageview", {
@@ -26,6 +25,14 @@ function PostHogPageViewImpl() {
 }
 
 export default function PostHogPageView() {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) return null;
+
   return (
     <Suspense fallback={null}>
       <PostHogPageViewImpl />

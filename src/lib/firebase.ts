@@ -1,33 +1,16 @@
-// @/lib/firebase.ts
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getMessaging, isSupported } from "firebase/messaging";
+// @/lib/firebase.ts - Fully Local Stub (Firebase Completely Removed)
+import { getUserProfile } from "./localStore";
 
-import { getAnalytics } from "firebase/analytics";
-
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+export const app = {};
+export const auth: any = {
+  currentUser: {
+    uid: "local-user-id",
+    email: "localuser@urgerelief.local",
+    metadata: {
+      creationTime: new Date().toISOString(),
+    },
+  },
 };
-
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const googleProvider = new GoogleAuthProvider();
-const db = getFirestore(app);
-
-// Conditionally initialize Messaging only on the client side
-let messaging: any = null;
-if (typeof window !== "undefined") {
-  isSupported().then((supported) => {
-    if (supported) {
-      messaging = getMessaging(app);
-    }
-  });
-}
-
-export { app, auth, googleProvider, db, messaging };
+export const googleProvider = {};
+export const db = {};
+export const messaging = null;

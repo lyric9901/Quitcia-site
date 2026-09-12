@@ -32,37 +32,48 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://urge-relief.in"),
   title: {
     template: "%s | Urge Relief",
-    default: "Urge Relief - Pause before you act",
+    default: "Urge Relief (Quitcia) - Science-Backed Urge Surfing & Habit Tracker",
   },
   description:
-    "Overcome urges, build better habits, and track your daily progress with scientifically-backed audio therapy and mindfulness.",
+    "Overcome addictive urges, break toxic habit loops, and master self-control. Urge Relief combines scientifically-proven urge surfing audio therapy, precision streak tracking, emergency panic protocols, and daily dopamine challenges.",
   keywords: [
-    "habit tracker",
-    "addiction recovery",
-    "mindfulness",
-    "urge surfing",
-    "mental health app",
+    "urge relief",
     "quitcia",
+    "urge surfing",
+    "habit tracker app",
+    "addiction recovery",
+    "impulse control",
+    "mindfulness audio therapy",
+    "clean streak counter",
+    "stop bad habits",
+    "dopamine detox",
+    "mental health PWA",
   ],
-  authors: [{ name: "Shah Nawaz" }], // Note: You might want to update this if you are the primary author!
+  authors: [{ name: "Quitcia Team" }],
   creator: "Quitcia",
+  publisher: "Quitcia",
   manifest: "/manifest.json",
+  alternates: {
+    canonical: "https://urge-relief.in",
+  },
   verification: {
     google: "0XPrDPVrlqOU_umQNTDoeP-AUeNiwrhuZGAUl9Dvstg",
   },
   openGraph: {
-    title: "Urge Relief - Rewire Your Habits",
-    description: "Master your urges and build a better you.",
+    title: "Urge Relief - Break Free from Impulsive Loops",
+    description:
+      "Master your mind, overcome cravings, and track your daily clean streak with scientifically-backed audio therapy.",
     url: "https://urge-relief.in",
     siteName: "Urge Relief",
     images: [
       {
-        url: "/public/icon-512x512.png",
-        width: 1200,
-        height: 630,
-        alt: "Urge Relief App Preview",
+        url: "/icons/icon-512x512.png",
+        width: 512,
+        height: 512,
+        alt: "Urge Relief App Logo",
       },
     ],
     locale: "en_US",
@@ -70,19 +81,54 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Urge Relief - Change Your Habits",
-    description: "Master your urges and build a better you.",
-    images: ["/og-image.jpg"],
+    title: "Urge Relief - Overcome Urges & Build Discipline",
+    description: "Break negative habit loops with urge surfing audio therapy and real-time streak tracking.",
+    images: ["/icons/icon-512x512.png"],
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Urge Relief",
   },
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
+};
+
+const jsonLdData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://urge-relief.in/#software",
+      "name": "Urge Relief (Quitcia)",
+      "url": "https://urge-relief.in",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "Web, Android, iOS",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+      },
+      "description": "Urge Relief is a science-based habit management and urge-surfing app designed to help individuals overcome addictive impulses and build lasting discipline.",
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://urge-relief.in/#website",
+      "url": "https://urge-relief.in",
+      "name": "Urge Relief",
+      "description": "Science-backed urge surfing, habit tracking, and mindfulness audio therapy.",
+      "inLanguage": "en-US",
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -92,6 +138,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
+        />
+      </head>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ThemeProvider>
           <PostHogProvider>

@@ -3,8 +3,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import { usePostHog } from "posthog-js/react";
+import { addUrgeLog } from "@/lib/localStore";
 import {
   Wind,
   Timer,
@@ -53,6 +53,7 @@ const COLOR_POOL = [
 
 export default function PanicDashboardPage() {
   const router = useRouter();
+  const posthog = usePostHog();
   const [mounted, setMounted] = useState(false);
 
   // --- URGE SCORES ---
@@ -196,8 +197,17 @@ export default function PanicDashboardPage() {
     );
   };
 
+  // --- URGE SURFING TRIGGER ---
+  const handleUrgesPresentClick = () => {
+    addUrgeLog();
+    if (posthog) {
+      posthog.capture("Urges Present Clicked", { urgeLevel: urgeBefore });
+    }
+    router.push("/play-audio");
+  };
+
   // --- LOG SESSION ON EXIT ---
-  const handleConfirmExit = async () => {
+  const handleConfirmExit = () => {
     const improvement = urgeBefore - urgeAfter;
     const sessionData = {
       id: Date.now(),
@@ -217,17 +227,6 @@ export default function PanicDashboardPage() {
         localStorage.setItem("panic_sessions", JSON.stringify(existing));
       } catch (e) {
         console.error("Local save error", e);
-      }
-    }
-
-    if (auth.currentUser) {
-      try {
-        await addDoc(
-          collection(db, "users", auth.currentUser.uid, "panic_sessions"),
-          sessionData
-        );
-      } catch (e) {
-        console.error("Firestore save error", e);
       }
     }
 
@@ -301,6 +300,29 @@ export default function PanicDashboardPage() {
           style={{ paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" }}
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5 lg:items-start">
+
+            {/* 0. URGES PRESENT MAIN TRIGGER */}
+            <section className="lg:col-span-2">
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                onClick={handleUrgesPresentClick}
+                className="w-full py-4 px-6 flex items-center justify-center gap-3 rounded-[1.8rem] text-white font-black text-lg tracking-wide relative overflow-hidden shadow-lg"
+                style={{
+                  background: "linear-gradient(135deg, #F97316 0%, #EA580C 100%)",
+                  boxShadow: "0 6px 24px rgba(234, 88, 12, 0.35)",
+                }}
+              >
+                <span
+                  className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
+                  style={{
+                    background: "linear-gradient(to bottom, rgba(255,255,255,0.25), transparent)",
+                  }}
+                />
+                <Zap className="w-6 h-6 fill-current animate-pulse" />
+                <span>Urges Present (Surf Wave)</span>
+              </motion.button>
+            </section>
 
             {/* 1. STARTING URGE SCORE */}
             <section className="lg:col-span-2 bg-white dark:bg-[#0F172A] rounded-[1.8rem] p-4 lg:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col gap-3">

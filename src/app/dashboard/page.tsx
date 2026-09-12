@@ -3,19 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { auth, db } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-import {
-  collection,
-  addDoc,
-  serverTimestamp,
-  getDocs,
-  doc,
-  getDoc,
-  updateDoc,
-  query,
-  where,
-} from "firebase/firestore";
+import { getUserProfile, addRelapseLog } from "@/lib/localStore";
 import {
   User,
   X,
@@ -29,9 +17,12 @@ import {
   Hourglass,
   Siren,
   AlertTriangle,
+  ArrowRight,
+  RefreshCw,
   type LucideIcon,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import toast from "react-hot-toast";
 import BottomNav from "@/components/BottomNav";
 import FeedbackScreen from "@/components/FeedbackScreen";
 import { usePostHog } from "posthog-js/react";
@@ -279,16 +270,17 @@ const ReflectionModal = ({ onClose }: { onClose: () => void }) => {
     onClose();
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!resolution) return;
     try {
-      if (auth.currentUser) {
-        await addDoc(collection(db, "reflections"), {
-          userId: auth.currentUser.uid,
-          timestamp: serverTimestamp(),
-          intensity: intensity,
-          resolution: resolution,
+      if (typeof window !== "undefined") {
+        const existing = JSON.parse(localStorage.getItem("reflections_logs") || "[]");
+        existing.push({
+          timestamp: new Date().toISOString(),
+          intensity,
+          resolution,
         });
+        localStorage.setItem("reflections_logs", JSON.stringify(existing));
       }
       localStorage.removeItem("lastAudioCompletionTime");
       onClose();
@@ -434,42 +426,58 @@ const OrbModal = ({ onClose }: { onClose: () => void }) => {
 };
 
 // --- DAILY TASKS INITIALIZER ---
-const initDailyTasks = (): Task[] => {
+const getDailyTasks = (): Task[] => {
   if (typeof window === "undefined") return [];
-  const storedDate = localStorage.getItem("taskDate");
-  const todayStr = new Date().toDateString();
+  try {
+    const storedDate = localStorage.getItem("taskDate");
+    const todayStr = new Date().toDateString();
 
-  if (storedDate !== todayStr) {
-    const shuffled = [...TASKS].sort(() => 0.5 - Math.random());
-    const selected = shuffled
-      .slice(0, 3)
-      .map((text, idx) => ({ id: idx, text, completed: false }));
-    localStorage.setItem("taskDate", todayStr);
-    localStorage.setItem("dailyTasks", JSON.stringify(selected));
-    return selected;
+    if (storedDate !== todayStr) {
+      const shuffled = [...TASKS].sort(() => 0.5 - Math.random());
+      const selected = shuffled
+        .slice(0, 3)
+        .map((text, idx) => ({ id: idx, text, completed: false }));
+      localStorage.setItem("taskDate", todayStr);
+      localStorage.setItem("dailyTasks", JSON.stringify(selected));
+      return selected;
+    }
+
+    const storedTasks = localStorage.getItem("dailyTasks");
+    return storedTasks ? (JSON.parse(storedTasks) as Task[]) : [];
+  } catch (e) {
+    return [];
   }
-
-  const storedTasks = localStorage.getItem("dailyTasks");
-  return storedTasks ? (JSON.parse(storedTasks) as Task[]) : [];
 };
 
 export default function DashboardPage() {
   const router = useRouter();
   const posthog = usePostHog();
+  const [mounted, setMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [activeModal, setActiveModal] = useState<"none" | "orb" | "reflection" | "feedback">(
     "none"
   );
-  const [dailyTasks, setDailyTasks] = useState<Task[]>(initDailyTasks);
+  const [dailyTasks, setDailyTasks] = useState<Task[]>([]);
+  const [lastReset, setLastReset] = useState<number | null>(null);
 
-  const [lastReset, setLastReset] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null;
-    const stored = localStorage.getItem("streak_last_reset");
-    if (stored) return parseInt(stored, 10);
-    const now = Date.now();
-    localStorage.setItem("streak_last_reset", now.toString());
-    return now;
-  });
+  // Client-side initialization for localStorage & state
+  useEffect(() => {
+    setMounted(true);
+    setDailyTasks(getDailyTasks());
+
+    try {
+      const stored = localStorage.getItem("streak_last_reset");
+      if (stored) {
+        setLastReset(parseInt(stored, 10));
+      } else {
+        const now = Date.now();
+        localStorage.setItem("streak_last_reset", now.toString());
+        setLastReset(now);
+      }
+    } catch (e) {
+      setLastReset(Date.now());
+    }
+  }, []);
 
   // --- Reset flow state ---
   const [resetModalOpen, setResetModalOpen] = useState(false);
@@ -478,31 +486,12 @@ export default function DashboardPage() {
   const [isSubmittingReset, setIsSubmittingReset] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      if (!currentUser) {
-        router.push("/");
-        return;
-      }
-      setIsLoading(false);
-
-      try {
-        const userDoc = await getDoc(doc(db, "users", currentUser.uid));
-        if (!userDoc.data()?.feedbackShown) {
-          const q = query(
-            collection(db, "users", currentUser.uid, "swm_sessions"),
-            where("type", "==", "SWM_milestone_60s")
-          );
-          const snap = await getDocs(q);
-          if (snap.size >= 6) {
-            setActiveModal("feedback");
-          }
-        }
-      } catch (e) {
-        console.error("Feedback trigger check failed", e);
-      }
-    });
-
-    return () => unsubscribe();
+    const profile = getUserProfile();
+    if (!profile?.name) {
+      router.push("/onboarding");
+      return;
+    }
+    setIsLoading(false);
   }, [router]);
 
   useEffect(() => {
@@ -525,54 +514,46 @@ export default function DashboardPage() {
 
   const handleFeedbackClose = async () => {
     setActiveModal("none");
-    if (auth.currentUser) {
-      try {
-        await updateDoc(doc(db, "users", auth.currentUser.uid), { feedbackShown: true });
-      } catch (e) {
-        console.error("Error marking feedback as shown", e);
-      }
-    }
   };
 
   const completeTask = (taskId: number) => {
     setDailyTasks((prev) => {
-      const isAlreadyCompleted = prev.find((t) => t.id === taskId)?.completed;
-      if (isAlreadyCompleted) return prev;
+      const task = prev.find((t) => t.id === taskId);
+      if (!task || task.completed) return prev;
       const updated = prev.map((t) => (t.id === taskId ? { ...t, completed: true } : t));
       localStorage.setItem("dailyTasks", JSON.stringify(updated));
+
+      if (posthog) {
+        posthog.capture("Daily Challenge Completed", {
+          taskId,
+          taskText: task.text,
+        });
+      }
+
       return updated;
     });
   };
 
-  const handleMarkUrge = async () => {
-    posthog.capture("Urges Preset Clicked", {
-      intent: "Immediate Relief Required",
-      active_tasks_completed: dailyTasks.filter((t) => t.completed).length,
-    });
+  const refreshTasks = () => {
+    const currentTexts = dailyTasks.map((t) => t.text);
+    const available = TASKS.filter((t) => !currentTexts.includes(t));
+    const pool = available.length >= 3 ? available : TASKS;
+    const shuffled = [...pool].sort(() => 0.5 - Math.random());
+    const newTasks = shuffled
+      .slice(0, 3)
+      .map((text, idx) => ({ id: Date.now() + idx, text, completed: false }));
 
-    if (auth.currentUser) {
-      try {
-        const urgesRef = collection(db, "users", auth.currentUser.uid, "urges");
-        await addDoc(urgesRef, { timestamp: new Date(), type: "urge_logged" });
-      } catch (error) {
-        console.error("Error logging urge:", error);
-      }
+    setDailyTasks(newTasks);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("dailyTasks", JSON.stringify(newTasks));
+      localStorage.setItem("taskDate", new Date().toDateString());
     }
 
-    const lastAudioTime =
-      localStorage.getItem("lastAudioExitTime") || localStorage.getItem("lastAudioCompletionTime");
-    const lastAudioDurationStr = localStorage.getItem("lastAudioListenedDuration");
-
-    if (lastAudioTime && lastAudioDurationStr) {
-      const timeListened = parseInt(lastAudioDurationStr, 10);
-
-      if (timeListened >= 30) {
-        router.push("/play-audio");
-        return;
-      }
+    if (posthog) {
+      posthog.capture("Daily Challenges Refreshed");
     }
 
-    setActiveModal("orb");
+    toast.success("New challenges loaded! 🚀");
   };
 
   // --- Open reset flow (does NOT reset yet) ---
@@ -603,35 +584,33 @@ export default function DashboardPage() {
     const streakLostStr = `${d}d ${h}h ${m}m ${s}s`;
     const timestampStr = new Date(now).toISOString();
 
-    // 1️⃣ localStorage
-    try {
-      const existing: Array<{ timestamp: string; streakLost: string; reason: string }> =
-        JSON.parse(localStorage.getItem("relapse_logs") || "[]");
-      existing.push({ timestamp: timestampStr, streakLost: streakLostStr, reason: finalReason });
-      localStorage.setItem("relapse_logs", JSON.stringify(existing));
-      localStorage.setItem("last_relapse_reason", finalReason);
-      localStorage.setItem("streak_last_reset", now.toString());
-    } catch (e) {
-      console.error("Failed to save relapse locally:", e);
+    // Save relapse locally
+    addRelapseLog({
+      timestamp: timestampStr,
+      streakLost: streakLostStr,
+      reason: finalReason,
+    });
+
+    // Track PostHog event
+    if (posthog) {
+      posthog.capture("Relapse Logged", {
+        streakLost: streakLostStr,
+        reason: finalReason,
+      });
     }
 
-    // 2️⃣ Reset UI instantly
     setLastReset(now);
 
-    // 3️⃣ Fire & forget → /api/relapse (writes to Google Sheet)
-    try {
-      await fetch("/api/relapse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          timestamp: timestampStr,
-          streakLost: streakLostStr,
-          reason: finalReason,
-        }),
-      });
-    } catch (e) {
-      console.error("Failed to log relapse to sheet:", e);
-    }
+    // Optional remote sheet log
+    fetch("/api/relapse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        timestamp: timestampStr,
+        streakLost: streakLostStr,
+        reason: finalReason,
+      }),
+    }).catch(() => {});
 
     setIsSubmittingReset(false);
     setResetModalOpen(false);
@@ -645,7 +624,7 @@ export default function DashboardPage() {
       : 0;
   const circumference = 2 * Math.PI * 18;
 
-  if (isLoading)
+  if (!mounted || isLoading)
     return (
       <div className="h-[100dvh] bg-background flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin"></div>
@@ -663,18 +642,11 @@ export default function DashboardPage() {
           animate={{ opacity: 1 }}
           className="flex flex-col h-full w-full"
         >
-          {/* Safe-area aware header */}
-          <header
-            className="px-5 pb-4 flex items-center justify-end shrink-0 w-full mx-auto"
-            style={{ paddingTop: "max(2.5rem, env(safe-area-inset-top))" }}
-          >
-            <button
-              onClick={() => router.push("/profile")}
-              className="w-10 h-10 bg-card border border-border shadow-sm rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors"
-            >
-              <User className="w-5 h-5" />
-            </button>
-          </header>
+          {/* Safe-area aware top space */}
+          <div
+            className="w-full shrink-0"
+            style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}
+          />
 
           <div
             className="flex-1 px-5 flex flex-col gap-5 w-full mx-auto overflow-y-auto no-scrollbar"
@@ -686,44 +658,38 @@ export default function DashboardPage() {
               <StreakSection lastReset={lastReset} />
             </div>
 
-            <div className="shrink-0">
-              <motion.button
-                whileTap={{ scale: 0.98 }}
-                onClick={handleMarkUrge}
-                className="w-full py-4 flex items-center justify-center gap-2 rounded-[1.27rem] text-white font-bold text-lg tracking-wide relative overflow-hidden"
-                style={{
-                  background: "linear-gradient(to right, #F9A12A, #F57C00)",
-                  boxShadow: "0 0 20px rgba(245, 124, 0, 0.15)",
-                }}
-              >
-                <span
-                  className="absolute top-0 left-0 w-full h-1/2 pointer-events-none"
-                  style={{
-                    background: "linear-gradient(to bottom, #FFC56E, transparent)",
-                    opacity: 0.4,
+            {/* PANIC & URGE CONTROL CONTAINER */}
+            <div className="bg-card dark:bg-slate-900/90 rounded-[1.6rem] p-4 border border-border dark:border-slate-800 shadow-sm flex flex-col gap-3 shrink-0">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Siren className="w-4 h-4 text-red-500" /> Crisis & Urge Control
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500">
+                  Instant Support
+                </span>
+              </div>
+
+              {/* Side-by-side Panic & Reset Buttons */}
+              <div className="flex gap-2.5">
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    if (posthog) posthog.capture("Panic Mode Triggered");
+                    router.push("/panic");
                   }}
-                />
-                <Zap className="w-5 h-5" fill="currentColor" /> Urges Present
-              </motion.button>
-            </div>
+                  className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.2rem] text-white font-black text-sm tracking-wide bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 transition-all shadow-md border border-red-400/30"
+                >
+                  <Siren className="w-4 h-4 animate-pulse" /> Panic Button
+                </motion.button>
 
-            {/* ACTION BUTTONS (PANIC + RESET) */}
-            <div className="flex gap-3 shrink-0">
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={() => router.push("/panic")}
-                className="flex-1 py-3 flex items-center justify-center gap-2 rounded-[1.2rem] text-white font-bold text-base tracking-wide bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)] hover:bg-red-600 transition-colors border border-red-400 dark:border-red-600"
-              >
-                <Siren className="w-4 h-4" /> Panic
-              </motion.button>
-
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                onClick={handleResetClick}
-                className="flex-1 py-3 flex items-center justify-center gap-2 rounded-[1.2rem] text-card-foreground bg-card border border-border font-bold text-base tracking-wide hover:bg-muted transition-colors shadow-sm"
-              >
-                <RotateCcw className="w-4 h-4" /> Reset
-              </motion.button>
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={handleResetClick}
+                  className="flex-1 py-3.5 flex items-center justify-center gap-2 rounded-[1.2rem] text-card-foreground bg-muted hover:bg-muted/80 dark:bg-slate-800 dark:hover:bg-slate-700/80 border border-border dark:border-slate-700 font-bold text-sm tracking-wide transition-all shadow-sm"
+                >
+                  <RotateCcw className="w-4 h-4 text-muted-foreground" /> Reset Streak
+                </motion.button>
+              </div>
             </div>
 
             {/* DAILY CHALLENGES CARD */}
@@ -761,16 +727,22 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Small Congratulation Message when all tasks are completed */}
+              {/* Congratulation & Refresh Option when all tasks completed */}
               {progressPercent === 100 && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="mb-2.5 p-2 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-center flex items-center justify-center gap-1.5"
+                  className="mb-2.5 p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl flex flex-col items-center gap-2 text-center"
                 >
-                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    🎉 All tasks completed for today! Great job!
+                  <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                    🎉 All tasks completed! Amazing work!
                   </span>
+                  <button
+                    onClick={refreshTasks}
+                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" /> Refresh New Tasks
+                  </button>
                 </motion.div>
               )}
 
